@@ -45,7 +45,7 @@
           <input id="prompt" autocomplete="off" maxlength="2000" placeholder="Écris un message…" aria-label="Ton message">
           <button class="send" id="send" type="submit">Envoyer</button>
         </form>
-        <div class="tools"><span>Historique enregistré sur cet appareil</span><button id="clear" type="button">Effacer la conversation</button></div>
+        <div class="tools"><span>Historique enregistré sur cet appareil</span><span><button id="voiceToggle" type="button" aria-pressed="true">🔊 Voix activée</button> <button id="clear" type="button">Effacer la conversation</button></span></div>
       </section>
     </main>
     <footer>NATHVYRX · PROTOTYPE LOCAL · V0.1</footer>
@@ -57,6 +57,26 @@
   const send = document.getElementById("send"), loadButton = document.getElementById("loadModel"), progress = document.getElementById("progress");
   const stateLabel = document.getElementById("stateLabel"), statusDot = document.getElementById("statusDot");
   let messages = [], worker = null, loading = false, generating = false, ready = false;
+  const voiceToggle = document.getElementById("voiceToggle");
+  let voiceEnabled = localStorage.getItem("nathvyrx-voice") !== "off";
+  function updateVoiceButton(){
+    voiceToggle.textContent = voiceEnabled ? "🔊 Voix activée" : "🔇 Voix désactivée";
+    voiceToggle.setAttribute("aria-pressed", String(voiceEnabled));
+  }
+  function speak(text){
+    if(!voiceEnabled || !("speechSynthesis" in window) || !text) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "fr-FR";
+    utterance.rate = 0.96;
+    utterance.pitch = 0.88;
+    const voices = window.speechSynthesis.getVoices();
+    const french = voices.filter(v => v.lang.toLowerCase().startsWith("fr"));
+    const maleHints = /male|homme|thomas|henri|paul|nicolas|antoine|bruno|daniel|marc/i;
+    utterance.voice = french.find(v => maleHints.test(v.name)) || french.find(v => /google français|france/i.test(v.name)) || french[0] || null;
+    window.speechSynthesis.speak(utterance);
+  }
+  updateVoiceButton();
   try { messages = JSON.parse(localStorage.getItem(KEY) || "[]"); if (!Array.isArray(messages)) messages = []; } catch {}
   messages = messages.filter(x => x && (x.role === "user" || x.role === "assistant") && typeof x.text === "string").slice(-80);
   function save(){ try { localStorage.setItem(KEY, JSON.stringify(messages.slice(-80))); } catch {} }
@@ -81,7 +101,7 @@
       if(data.type==="ready"){ready=true;loading=false;loadButton.disabled=false;loadButton.textContent="IA prête";status("IA LOCALE PRÊTE","Modèle chargé dans un processus séparé.",true);}
       if(data.type==="result"){
         if(data.error) messages.push({role:"assistant",text:"Erreur de génération : "+data.error});
-        else messages.push({role:"assistant",text:data.text||"Réponse vide du modèle."});
+        else { const reply=data.text||"Réponse vide du modèle."; messages.push({role:"assistant",text:reply}); speak(reply); }
         save();render();generating=false;send.disabled=false;input.disabled=false;input.focus();
         status("IA LOCALE PRÊTE","Calcul terminé dans le processus séparé.",true);
       }
@@ -118,6 +138,12 @@
     messages.push({role:"user",text});input.value="";save();render();await generate(text);
   });
   loadButton.addEventListener("click",loadModel);
+  voiceToggle.addEventListener("click",()=>{
+    voiceEnabled=!voiceEnabled;
+    localStorage.setItem("nathvyrx-voice",voiceEnabled?"on":"off");
+    if(!voiceEnabled && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    updateVoiceButton();
+  });
   document.getElementById("clear").addEventListener("click",()=>{if(generating)return;messages=[];save();render();});
   render();
   if("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
