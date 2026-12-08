@@ -53,98 +53,74 @@
   <script type="module">
 (() => {
   const KEY = "nathvyrx-chat-v1";
-  const MODEL = "onnx-community/Qwen2.5-0.5B-Instruct";
   const chat = document.getElementById("chat"), form = document.getElementById("form"), input = document.getElementById("prompt");
   const send = document.getElementById("send"), loadButton = document.getElementById("loadModel"), progress = document.getElementById("progress");
   const stateLabel = document.getElementById("stateLabel"), statusDot = document.getElementById("statusDot");
-  let messages = [], generator = null, loading = false, generating = false;
+  let messages = [], worker = null, loading = false, generating = false, ready = false;
   try { messages = JSON.parse(localStorage.getItem(KEY) || "[]"); if (!Array.isArray(messages)) messages = []; } catch {}
   messages = messages.filter(x => x && (x.role === "user" || x.role === "assistant") && typeof x.text === "string").slice(-80);
   function save(){ try { localStorage.setItem(KEY, JSON.stringify(messages.slice(-80))); } catch {} }
   function render(){
     chat.replaceChildren();
     for (const item of messages) {
-      const el = document.createElement("div");
-      el.className = "msg " + item.role;
-      el.textContent = item.text;
-      chat.appendChild(el);
+      const el = document.createElement("div"); el.className = "msg " + item.role; el.textContent = item.text; chat.appendChild(el);
     }
     chat.scrollIntoView({block:"end",behavior:"smooth"});
   }
-  function status(label, detail, ready=false){
-    stateLabel.textContent=label;
-    progress.textContent=detail;
-    statusDot.style.background=ready?"#67e6a5":"#ffca70";
-    statusDot.style.boxShadow=ready?"0 0 10px #67e6a5":"0 0 10px #ffca70";
+  function status(label, detail, isReady=false){
+    stateLabel.textContent=label; progress.textContent=detail;
+    statusDot.style.background=isReady?"#67e6a5":"#ffca70";
+    statusDot.style.boxShadow=isReady?"0 0 10px #67e6a5":"0 0 10px #ffca70";
   }
-  async function loadModel(){
-    if (generator || loading) return;
-    loading=true; loadButton.disabled=true;
-    status("CHARGEMENT CPU…","Préparation du moteur WebAssembly et téléchargement du modèle. Garde cette page ouverte.");
-    try {
-      const { pipeline, env } = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1");
-      env.backends.onnx.wasm.numThreads = 1;
-      env.useBrowserCache = true;
-      generator = await pipeline("text-generation", MODEL, {
-        dtype: "q4",
-        progress_callback: info => {
-          if (!info) return;
-          const name = info.file || info.status || "Téléchargement du modèle…";
-          const pct = typeof info.progress === "number" ? " " + Math.round(info.progress) + "%" : "";
-          status("CHARGEMENT CPU…", String(name) + pct);
-        }
-      });
-      status("TEST DU MODÈLE…","Vérification du moteur local.");
-      const test = await generator([{role:"user",content:"Réponds uniquement par OK."}],{max_new_tokens:8,do_sample:false});
-      const testText = test?.[0]?.generated_text;
-      if (!testText) throw new Error("Le modèle s'est chargé mais le test de génération n'a rien renvoyé.");
-      status("IA LOCALE PRÊTE","Qwen2.5 0.5B fonctionne sur le CPU de ton appareil.",true);
-      loadButton.textContent="IA prête";
-    } catch (e) {
-      generator=null;
-      const msg = e && e.message ? e.message : String(e);
-      status("ÉCHEC DU CHARGEMENT","Erreur : "+msg);
-      loadButton.disabled=false;
-      loadButton.textContent="Réessayer";
-    } finally { loading=false; }
+  function startWorker(){
+    if(worker)return;
+    worker = new Worker("./ai-worker.js",{type:"module"});
+    worker.onmessage = event => {
+      const data=event.data||{};
+      if(data.type==="progress") status("CHARGEMENT CPU…",data.text||"Chargement du modèle…");
+      if(data.type==="ready"){ready=true;loading=false;loadButton.disabled=false;loadButton.textContent="IA prête";status("IA LOCALE PRÊTE","Modèle chargé dans un processus séparé.",true);}
+      if(data.type==="result"){
+        if(data.error) messages.push({role:"assistant",text:"Erreur de génération : "+data.error});
+        else messages.push({role:"assistant",text:data.text||"Réponse vide du modèle."});
+        save();render();generating=false;send.disabled=false;input.disabled=false;input.focus();
+        status("IA LOCALE PRÊTE","Calcul terminé dans le processus séparé.",true);
+      }
+      if(data.type==="error"){
+        loading=false;loadButton.disabled=false;loadButton.textContent="Réessayer";
+        status("ERREUR IA",data.error||"Erreur inconnue.");
+        if(generating){messages.push({role:"assistant",text:"Erreur : "+(data.error||"Erreur inconnue.")});save();render();generating=false;send.disabled=false;input.disabled=false;}
+      }
+    };
+    worker.onerror = event => {
+      const message=event.message||"Le processus IA a rencontré une erreur.";
+      status("ERREUR IA",message);loading=false;loadButton.disabled=false;send.disabled=false;input.disabled=false;generating=false;
+    };
+  }
+  function loadModel(){
+    if(ready||loading)return;
+    loading=true;loadButton.disabled=true;status("DÉMARRAGE…","L’IA démarre dans un processus séparé pour garder la page réactive.");
+    try{startWorker();worker.postMessage({type:"load"});}
+    catch(e){loading=false;loadButton.disabled=false;status("ERREUR IA",e.message||String(e));}
   }
   async function generate(userText){
-    generating=true; send.disabled=true; input.disabled=true;
-    status("RÉFLEXION CPU…","La réponse est calculée localement. Cela peut prendre du temps.");
-    try {
-      const history = messages.slice(-4).map(x=>({role:x.role,content:x.text.slice(0,600)}));
-      const output = await generator(
-        [{role:"system",content:"Tu es NATHVYRX, un assistant utile, clair et honnête. Réponds en français par défaut. Si tu ne sais pas, dis-le. N’invente pas de faits."},...history],
-        {max_new_tokens:96,do_sample:false,repetition_penalty:1.05}
-      );
-      const generated = output?.[0]?.generated_text;
-      let answer = Array.isArray(generated) ? generated.at(-1)?.content : generated;
-      if (typeof answer !== "string" || !answer.trim()) throw new Error("Réponse vide du modèle.");
-      messages.push({role:"assistant",text:answer.trim()});
-    } catch(e) {
-      messages.push({role:"assistant",text:"Erreur de génération : "+(e && e.message ? e.message : String(e))});
-    } finally {
-      save(); render(); generating=false; send.disabled=false; input.disabled=false; input.focus();
-      status("IA LOCALE PRÊTE","Modèle chargé sur le CPU.",true);
-    }
+    generating=true;send.disabled=true;input.disabled=true;
+    status("RÉFLEXION CPU…","La page reste disponible pendant le calcul.");
+    const history=messages.slice(-4).map(x=>({role:x.role,content:x.text.slice(0,600)}));
+    worker.postMessage({type:"generate",messages:[
+      {role:"system",content:"Tu es NATHVYRX, un assistant utile, clair et honnête. Réponds en français par défaut. Si tu ne sais pas, dis-le. N’invente pas de faits."},
+      ...history,
+      {role:"user",content:userText}
+    ]});
   }
   form.addEventListener("submit",async e=>{
-    e.preventDefault();
-    const text=input.value.trim();
-    if(!text||generating)return;
-    if(!generator){
-      messages.push({role:"assistant",text:"Charge d’abord le modèle avec le bouton « Charger le cerveau IA »."});
-      save();render();return;
-    }
-    messages.push({role:"user",text});input.value="";save();render();
-    await generate(text);
+    e.preventDefault();const text=input.value.trim();if(!text||generating)return;
+    if(!ready){messages.push({role:"assistant",text:"Charge d’abord le modèle avec le bouton « Charger le cerveau IA »."});save();render();return;}
+    messages.push({role:"user",text});input.value="";save();render();await generate(text);
   });
   loadButton.addEventListener("click",loadModel);
   document.getElementById("clear").addEventListener("click",()=>{if(generating)return;messages=[];save();render();});
   render();
-  if("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
-  }
+  if("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 })();
 </script>
 </body>
