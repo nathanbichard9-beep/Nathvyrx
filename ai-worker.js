@@ -11,7 +11,7 @@ self.onmessage = async event => {
     if (generator || loading) return;
     loading = true;
     try {
-      generator = await pipeline("text-generation", "onnx-community/Qwen2.5-0.5B-Instruct", {
+      generator = await pipeline("text-generation", "onnx-community/Qwen2.5-1.5B-Instruct", {
         dtype: "q4",
         progress_callback: info => {
           if (!info) return;
