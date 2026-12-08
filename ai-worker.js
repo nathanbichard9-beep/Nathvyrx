@@ -33,10 +33,16 @@ self.onmessage = async event => {
     if (!generator) { self.postMessage({type:"result",error:"Le modèle n'est pas chargé."}); return; }
     try {
       const output = await generator(data.messages || [], {
-        max_new_tokens:96,do_sample:false,repetition_penalty:1.05
+        max_new_tokens:96,do_sample:false,repetition_penalty:1.05,return_full_text:false
       });
       const generated = output?.[0]?.generated_text;
-      const answer = Array.isArray(generated) ? generated.at(-1)?.content : generated;
+      let answer = Array.isArray(generated)
+        ? [...generated].reverse().find(item => item?.role === "assistant" && typeof item.content === "string")?.content
+        : typeof generated === "string" ? generated : generated?.content;
+      const lastUser = [...(data.messages || [])].reverse().find(item => item?.role === "user")?.content || "";
+      if (typeof answer === "string" && lastUser && answer.trim() === lastUser.trim()) {
+        throw new Error("Le modèle a répété le message au lieu de répondre. Réessaie.");
+      }
       if (typeof answer !== "string" || !answer.trim()) throw new Error("Réponse vide du modèle.");
       self.postMessage({type:"result",text:answer.trim()});
     } catch(error) {
