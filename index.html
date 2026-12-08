@@ -37,7 +37,7 @@
         <h2>Une nouvelle intelligence.</h2>
         <p>Un assistant pensé pour rester sur ton appareil.</p>
       </section>
-      <div class="notice"><strong>IA locale sur CPU</strong> — NATHVYRX utilise Transformers.js et WebAssembly (WASM). Aucun GPU ni WebGPU n’est requis. Le modèle Qwen2.5 0.5B est chargé en quantification Q4 pour réduire la mémoire utilisée. Le premier chargement nécessite Internet. Une connexion Internet est nécessaire au premier chargement; les réponses sont ensuite calculées sur ton appareil.</div>
+      <div class="notice"><strong>IA locale sur CPU</strong> — NATHVYRX utilise Transformers.js et WebAssembly (WASM). Aucun GPU ni WebGPU n’est requis. Le modèle Qwen2.5 1.5B Instruct est chargé en quantification Q4 pour réduire la mémoire utilisée. Le premier chargement nécessite Internet. Une connexion Internet est nécessaire au premier chargement; les réponses sont ensuite calculées sur ton appareil.</div>
       <div class="modelbar"><button class="modelbtn" id="loadModel" type="button">Charger le cerveau IA</button><div class="progress" id="progress" aria-live="polite">Modèle non chargé</div></div>
       <section class="chat" id="chat" aria-live="polite"></section>
       <section class="composer">
@@ -107,7 +107,7 @@
     status("RÉFLEXION CPU…","La page reste disponible pendant le calcul.");
     const history=messages.slice(-4).map(x=>({role:x.role,content:x.text.slice(0,600)}));
     worker.postMessage({type:"generate",messages:[
-      {role:"system",content:"Tu es NATHVYRX, un assistant utile, clair et honnête. Réponds en français par défaut. Si tu ne sais pas, dis-le. N’invente pas de faits."},
+      {role:"system",content:"Tu es NATHVYRX, un assistant conversationnel utile, naturel, clair et honnête. Réponds en français par défaut. Réponds directement à l'intention de l'utilisateur et ne répète jamais simplement son message. Si l'utilisateur dit bonjour ou salut, salue-le naturellement puis demande ce qu'il souhaite faire ou propose ton aide. Exemple : utilisateur « Salut ! » ; assistant « Salut ! Qu'est-ce que je peux faire pour toi aujourd'hui ? ». Évite les réponses automatiques identiques et les reformulations inutiles. Si tu ne sais pas, dis-le. N'invente pas de faits."},
       ...history,
       {role:"user",content:userText}
     ]});
