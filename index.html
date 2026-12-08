@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080b16">
+  <meta name="description" content="NATHVYRX — assistant personnel conçu pour fonctionner localement.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <title>NATHVYRX</title>
+  <style>
+    :root{color-scheme:dark;--bg:#070a13;--panel:#0d1424;--panel2:#101b30;--line:#1b3150;--cyan:#54e7ff;--violet:#a88bff;--muted:#91a2bc;--text:#edf5ff}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#17284b 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+    .app{max-width:900px;margin:auto;min-height:100vh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+    header{display:flex;align-items:center;justify-content:space-between;padding:20px 2px 16px;border-bottom:1px solid var(--line)}
+    .brand{display:flex;align-items:center;gap:12px}.logo{width:42px;height:42px;border:1px solid #3b8fa8;border-radius:13px;display:grid;place-items:center;color:var(--cyan);font-weight:900;box-shadow:0 0 22px #36cfff25,inset 0 0 18px #36cfff18;letter-spacing:-2px}
+    h1{font-size:19px;letter-spacing:.16em;margin:0}.sub{font-size:11px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
+    .state{display:flex;align-items:center;gap:7px;border:1px solid #31445d;border-radius:99px;padding:6px 10px;color:#c6d5e8;font-size:11px}.dot{width:7px;height:7px;background:#ffca70;border-radius:50%;box-shadow:0 0 10px #ffca70}
+    main{flex:1;display:flex;flex-direction:column;padding:26px 0 16px}.intro{text-align:center;margin:auto auto 22px;max-width:580px}.orb{width:74px;height:74px;margin:0 auto 18px;border-radius:50%;border:1px solid #477b9e;background:radial-gradient(circle at 35% 30%,#5ae9ff55,#7e6aff18 48%,#10192d 75%);box-shadow:0 0 38px #39caff25, inset 0 0 24px #4cdfff22;position:relative}.orb:after{content:"";position:absolute;inset:12px;border:1px solid #75dfff88;border-radius:50%;box-shadow:0 0 18px #53dfff55}
+    .intro h2{font-size:clamp(23px,5vw,34px);margin:0 0 7px;letter-spacing:.04em}.intro p{margin:0;color:var(--muted)}
+    .notice{max-width:600px;margin:0 auto 22px;padding:12px 15px;border:1px solid #35415a;border-radius:13px;background:#111a2a;color:#c5d2e6;font-size:13px}
+    .notice strong{color:#f4d18c}.modelbar{max-width:600px;margin:0 auto 16px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}.modelbtn{border:1px solid #347b96;border-radius:12px;padding:10px 16px;background:linear-gradient(120deg,#123b50,#29234f);color:#eafaff;font-weight:700;cursor:pointer}.modelbtn:disabled{opacity:.55;cursor:wait}.progress{font-size:12px;color:#9eb3ce;text-align:center;min-height:18px}.chat{width:100%;display:flex;flex-direction:column;gap:12px;margin:0 auto 14px}.msg{max-width:85%;padding:12px 15px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}.user{align-self:flex-end;background:linear-gradient(120deg,#153b53,#1a2e4e);border:1px solid #2e6680}.assistant{align-self:flex-start;background:var(--panel);border:1px solid var(--line);color:#dbe8f8}
+    .composer{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 18%);padding:16px 0 calc(12px + env(safe-area-inset-bottom))}.entry{display:flex;gap:9px;padding:8px;border:1px solid #29415e;border-radius:18px;background:#0d1524;box-shadow:0 8px 34px #0005}.entry:focus-within{border-color:#4cacc5;box-shadow:0 0 0 3px #54e7ff12}.entry input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--text);font:inherit;padding:8px}.entry input::placeholder{color:#73859e}.send{border:0;border-radius:12px;padding:0 18px;background:linear-gradient(120deg,#42d8ed,#8d83ff);color:#07111d;font-weight:800;cursor:pointer}.send:disabled{opacity:.4;cursor:not-allowed}
+    .tools{display:flex;justify-content:space-between;align-items:center;margin-top:10px;color:#7589a5;font-size:11px}.tools button{background:none;border:0;color:#9eb3ce;text-decoration:underline;cursor:pointer;font:inherit}
+    footer{text-align:center;padding:8px 0 15px;color:#657792;font-size:10px;letter-spacing:.08em}
+    @media(min-width:700px){.app{padding-left:28px;padding-right:28px}main{padding-top:38px}.intro{margin-top:5vh}.chat{max-width:760px}.composer{width:100%;max-width:760px;margin:0 auto}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand"><div class="logo">NX</div><div><h1>NATHVYRX</h1><div class="sub">Personal local intelligence</div></div></div>
+      <div class="state"><span class="dot" id="statusDot"></span><span id="stateLabel">IA NON CHARGÉE</span></div>
+    </header>
+    <main>
+      <section class="intro" id="intro">
+        <div class="orb" aria-hidden="true"></div>
+        <h2>Une nouvelle intelligence.</h2>
+        <p>Un assistant pensé pour rester sur ton appareil.</p>
+      </section>
+      <div class="notice"><strong>IA locale expérimentale</strong> — le modèle Qwen2.5 0.5B tourne dans le navigateur via WebGPU. Le premier chargement nécessite Internet et environ 1 Go de téléchargement. Ensuite, les échanges sont traités sur l’appareil, si WebGPU est compatible.</div>
+      <div class="modelbar"><button class="modelbtn" id="loadModel" type="button">Charger le cerveau IA</button><div class="progress" id="progress" aria-live="polite">Modèle non chargé</div></div>
+      <section class="chat" id="chat" aria-live="polite"></section>
+      <section class="composer">
+        <form class="entry" id="form">
+          <input id="prompt" autocomplete="off" maxlength="2000" placeholder="Écris un message…" aria-label="Ton message">
+          <button class="send" id="send" type="submit">Envoyer</button>
+        </form>
+        <div class="tools"><span>Historique enregistré sur cet appareil</span><button id="clear" type="button">Effacer la conversation</button></div>
+      </section>
+    </main>
+    <footer>NATHVYRX · PROTOTYPE LOCAL · V0.1</footer>
+  </div>
+  <script type="module">
+(() => {
+  const KEY = "nathvyrx-chat-v1";
+  const MODEL = "Qwen2.5-0.5B-Instruct-q4f32_1-MLC";
+  const chat = document.getElementById("chat"), form = document.getElementById("form"), input = document.getElementById("prompt");
+  const send = document.getElementById("send"), loadButton = document.getElementById("loadModel"), progress = document.getElementById("progress");
+  const stateLabel = document.getElementById("stateLabel"), statusDot = document.getElementById("statusDot");
+  let messages = [], engine = null, loading = false, generating = false;
+  try { messages = JSON.parse(localStorage.getItem(KEY) || "[]"); if (!Array.isArray(messages)) messages = []; } catch { messages = []; }
+  messages = messages.filter(x => x && (x.role === "user" || x.role === "assistant") && typeof x.text === "string").slice(-80);
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(messages.slice(-80))); } catch {} }
+  function render(){ chat.replaceChildren(); for (const item of messages) { const el = document.createElement("div"); el.className = "msg " + item.role; el.textContent = item.text; chat.appendChild(el); } chat.scrollIntoView({block:"end",behavior:"smooth"}); }
+  function status(label, detail, ready=false){ stateLabel.textContent=label; progress.textContent=detail; statusDot.style.background=ready?"#67e6a5":"#ffca70"; statusDot.style.boxShadow=ready?"0 0 10px #67e6a5":"0 0 10px #ffca70"; }
+  async function loadModel(){
+    if (engine || loading) return;
+    if (!navigator.gpu) { status("WEBGPU INDISPONIBLE","Ce navigateur ne fournit pas WebGPU. Essaie un navigateur à jour; compatibilité non garantie."); return; }
+    loading=true; loadButton.disabled=true; status("CHARGEMENT…","Téléchargement du moteur et du modèle (environ 1 Go). Garde la page ouverte.");
+    try {
+      const webllm = await import("https://esm.run/@mlc-ai/web-llm");
+      engine = await webllm.CreateMLCEngine(MODEL,{initProgressCallback: info => status("CHARGEMENT…",info && info.text ? info.text : "Préparation du modèle…")});
+      status("IA LOCALE PRÊTE","Modèle chargé. Les réponses sont générées sur l’appareil.",true); loadButton.textContent="IA prête";
+    } catch (e) { engine=null; status("ÉCHEC DU CHARGEMENT","Impossible de charger le modèle : "+(e && e.message ? e.message : String(e))); loadButton.disabled=false; }
+    finally { loading=false; }
+  }
+  async function generate(userText){
+    generating=true; send.disabled=true; input.disabled=true;
+    const answer={role:"assistant",text:""}; messages.push(answer); render(); const output=chat.lastElementChild;
+    try {
+      const history=messages.slice(0,-1).slice(-12).map(x=>({role:x.role,content:x.text}));
+      const stream=await engine.chat.completions.create({messages:[{role:"system",content:"Tu es NATHVYRX, un assistant utile, clair et honnête. Réponds en français par défaut. Si tu ne sais pas, dis-le. N’invente pas de faits."},...history,{role:"user",content:userText}],temperature:0.7,max_tokens:320,stream:true});
+      for await (const chunk of stream) { const part=chunk.choices?.[0]?.delta?.content || ""; if(part){answer.text+=part;output.textContent=answer.text;chat.scrollIntoView({block:"end",behavior:"smooth"});} }
+      if(!answer.text) answer.text="Je n’ai pas réussi à produire une réponse.";
+    } catch(e) { answer.text="Erreur de génération : "+(e && e.message ? e.message : String(e)); }
+    finally { save();render();generating=false;send.disabled=false;input.disabled=false;input.focus(); }
+  }
+  form.addEventListener("submit",async e=>{e.preventDefault();const text=input.value.trim();if(!text||generating)return;if(!engine){messages.push({role:"assistant",text:"Charge d’abord le modèle avec le bouton « Charger le cerveau IA »."});save();render();return;}messages.push({role:"user",text});input.value="";save();render();await generate(text);});
+  loadButton.addEventListener("click",loadModel);
+  document.getElementById("clear").addEventListener("click",()=>{if(generating)return;messages=[];save();render();});
+  render();
+  if("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+})();
+  </script>
+</body>
+</html>
