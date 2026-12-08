@@ -37,7 +37,7 @@
         <h2>Une nouvelle intelligence.</h2>
         <p>Un assistant pensé pour rester sur ton appareil.</p>
       </section>
-      <div class="notice"><strong>IA locale sur CPU</strong> — NATHVYRX utilise Transformers.js et WebAssembly (WASM). Aucun GPU ni WebGPU n’est requis. Le premier chargement télécharge le modèle Qwen2.5 0.5B quantifié (plusieurs centaines de Mo). Une connexion Internet est nécessaire au premier chargement; les réponses sont ensuite calculées sur ton appareil.</div>
+      <div class="notice"><strong>IA locale sur CPU</strong> — NATHVYRX utilise Transformers.js et WebAssembly (WASM). Aucun GPU ni WebGPU n’est requis. Le modèle Qwen2.5 0.5B est chargé en quantification Q4 pour réduire la mémoire utilisée. Le premier chargement nécessite Internet. Une connexion Internet est nécessaire au premier chargement; les réponses sont ensuite calculées sur ton appareil.</div>
       <div class="modelbar"><button class="modelbtn" id="loadModel" type="button">Charger le cerveau IA</button><div class="progress" id="progress" aria-live="polite">Modèle non chargé</div></div>
       <section class="chat" id="chat" aria-live="polite"></section>
       <section class="composer">
@@ -86,7 +86,7 @@
       env.backends.onnx.wasm.numThreads = 1;
       env.useBrowserCache = true;
       generator = await pipeline("text-generation", MODEL, {
-        dtype: "q8",
+        dtype: "q4",
         progress_callback: info => {
           if (!info) return;
           const name = info.file || info.status || "Téléchargement du modèle…";
@@ -112,10 +112,10 @@
     generating=true; send.disabled=true; input.disabled=true;
     status("RÉFLEXION CPU…","La réponse est calculée localement. Cela peut prendre du temps.");
     try {
-      const history = messages.slice(-10).map(x=>({role:x.role,content:x.text}));
+      const history = messages.slice(-4).map(x=>({role:x.role,content:x.text.slice(0,600)}));
       const output = await generator(
         [{role:"system",content:"Tu es NATHVYRX, un assistant utile, clair et honnête. Réponds en français par défaut. Si tu ne sais pas, dis-le. N’invente pas de faits."},...history],
-        {max_new_tokens:180,do_sample:true,temperature:0.7,top_p:0.9,repetition_penalty:1.08}
+        {max_new_tokens:96,do_sample:false,repetition_penalty:1.05}
       );
       const generated = output?.[0]?.generated_text;
       let answer = Array.isArray(generated) ? generated.at(-1)?.content : generated;
