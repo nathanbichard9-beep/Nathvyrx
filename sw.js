@@ -1,4 +1,4 @@
-const CACHE = "nathvyrx-v05";
+const CACHE = "nathvyrx-v06";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./ai-worker.js"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)));
