@@ -37,7 +37,7 @@
         <h2>Une nouvelle intelligence.</h2>
         <p>Un assistant pensé pour rester sur ton appareil.</p>
       </section>
-      <div class="notice"><strong>IA locale expérimentale</strong> — le modèle Qwen2.5 0.5B tourne dans le navigateur via WebGPU. Le premier chargement nécessite Internet et environ 1 Go de téléchargement. Ensuite, les échanges sont traités sur l’appareil, si WebGPU est compatible.</div>
+      <div class="notice"><strong>IA locale sur CPU</strong> — NATHVYRX utilise Transformers.js et WebAssembly (WASM). Aucun GPU ni WebGPU n’est requis. Le premier chargement télécharge le modèle Qwen2.5 0.5B quantifié (plusieurs centaines de Mo). Une connexion Internet est nécessaire au premier chargement; les réponses sont ensuite calculées sur ton appareil.</div>
       <div class="modelbar"><button class="modelbtn" id="loadModel" type="button">Charger le cerveau IA</button><div class="progress" id="progress" aria-live="polite">Modèle non chargé</div></div>
       <section class="chat" id="chat" aria-live="polite"></section>
       <section class="composer">
@@ -53,44 +53,99 @@
   <script type="module">
 (() => {
   const KEY = "nathvyrx-chat-v1";
-  const MODEL = "Qwen2.5-0.5B-Instruct-q4f32_1-MLC";
+  const MODEL = "onnx-community/Qwen2.5-0.5B-Instruct";
   const chat = document.getElementById("chat"), form = document.getElementById("form"), input = document.getElementById("prompt");
   const send = document.getElementById("send"), loadButton = document.getElementById("loadModel"), progress = document.getElementById("progress");
   const stateLabel = document.getElementById("stateLabel"), statusDot = document.getElementById("statusDot");
-  let messages = [], engine = null, loading = false, generating = false;
-  try { messages = JSON.parse(localStorage.getItem(KEY) || "[]"); if (!Array.isArray(messages)) messages = []; } catch { messages = []; }
+  let messages = [], generator = null, loading = false, generating = false;
+  try { messages = JSON.parse(localStorage.getItem(KEY) || "[]"); if (!Array.isArray(messages)) messages = []; } catch {}
   messages = messages.filter(x => x && (x.role === "user" || x.role === "assistant") && typeof x.text === "string").slice(-80);
   function save(){ try { localStorage.setItem(KEY, JSON.stringify(messages.slice(-80))); } catch {} }
-  function render(){ chat.replaceChildren(); for (const item of messages) { const el = document.createElement("div"); el.className = "msg " + item.role; el.textContent = item.text; chat.appendChild(el); } chat.scrollIntoView({block:"end",behavior:"smooth"}); }
-  function status(label, detail, ready=false){ stateLabel.textContent=label; progress.textContent=detail; statusDot.style.background=ready?"#67e6a5":"#ffca70"; statusDot.style.boxShadow=ready?"0 0 10px #67e6a5":"0 0 10px #ffca70"; }
+  function render(){
+    chat.replaceChildren();
+    for (const item of messages) {
+      const el = document.createElement("div");
+      el.className = "msg " + item.role;
+      el.textContent = item.text;
+      chat.appendChild(el);
+    }
+    chat.scrollIntoView({block:"end",behavior:"smooth"});
+  }
+  function status(label, detail, ready=false){
+    stateLabel.textContent=label;
+    progress.textContent=detail;
+    statusDot.style.background=ready?"#67e6a5":"#ffca70";
+    statusDot.style.boxShadow=ready?"0 0 10px #67e6a5":"0 0 10px #ffca70";
+  }
   async function loadModel(){
-    if (engine || loading) return;
-    if (!navigator.gpu) { status("WEBGPU INDISPONIBLE","Ce navigateur ne fournit pas WebGPU. Essaie un navigateur à jour; compatibilité non garantie."); return; }
-    loading=true; loadButton.disabled=true; status("CHARGEMENT…","Téléchargement du moteur et du modèle (environ 1 Go). Garde la page ouverte.");
+    if (generator || loading) return;
+    loading=true; loadButton.disabled=true;
+    status("CHARGEMENT CPU…","Préparation du moteur WebAssembly et téléchargement du modèle. Garde cette page ouverte.");
     try {
-      const webllm = await import("https://esm.run/@mlc-ai/web-llm");
-      engine = await webllm.CreateMLCEngine(MODEL,{initProgressCallback: info => status("CHARGEMENT…",info && info.text ? info.text : "Préparation du modèle…")});
-      status("IA LOCALE PRÊTE","Modèle chargé. Les réponses sont générées sur l’appareil.",true); loadButton.textContent="IA prête";
-    } catch (e) { engine=null; status("ÉCHEC DU CHARGEMENT","Impossible de charger le modèle : "+(e && e.message ? e.message : String(e))); loadButton.disabled=false; }
-    finally { loading=false; }
+      const { pipeline, env } = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1");
+      env.backends.onnx.wasm.numThreads = 1;
+      env.useBrowserCache = true;
+      generator = await pipeline("text-generation", MODEL, {
+        dtype: "q8",
+        progress_callback: info => {
+          if (!info) return;
+          const name = info.file || info.status || "Téléchargement du modèle…";
+          const pct = typeof info.progress === "number" ? " " + Math.round(info.progress) + "%" : "";
+          status("CHARGEMENT CPU…", String(name) + pct);
+        }
+      });
+      status("TEST DU MODÈLE…","Vérification du moteur local.");
+      const test = await generator([{role:"user",content:"Réponds uniquement par OK."}],{max_new_tokens:8,do_sample:false});
+      const testText = test?.[0]?.generated_text;
+      if (!testText) throw new Error("Le modèle s'est chargé mais le test de génération n'a rien renvoyé.");
+      status("IA LOCALE PRÊTE","Qwen2.5 0.5B fonctionne sur le CPU de ton appareil.",true);
+      loadButton.textContent="IA prête";
+    } catch (e) {
+      generator=null;
+      const msg = e && e.message ? e.message : String(e);
+      status("ÉCHEC DU CHARGEMENT","Erreur : "+msg);
+      loadButton.disabled=false;
+      loadButton.textContent="Réessayer";
+    } finally { loading=false; }
   }
   async function generate(userText){
     generating=true; send.disabled=true; input.disabled=true;
-    const answer={role:"assistant",text:""}; messages.push(answer); render(); const output=chat.lastElementChild;
+    status("RÉFLEXION CPU…","La réponse est calculée localement. Cela peut prendre du temps.");
     try {
-      const history=messages.slice(0,-1).slice(-12).map(x=>({role:x.role,content:x.text}));
-      const stream=await engine.chat.completions.create({messages:[{role:"system",content:"Tu es NATHVYRX, un assistant utile, clair et honnête. Réponds en français par défaut. Si tu ne sais pas, dis-le. N’invente pas de faits."},...history,{role:"user",content:userText}],temperature:0.7,max_tokens:320,stream:true});
-      for await (const chunk of stream) { const part=chunk.choices?.[0]?.delta?.content || ""; if(part){answer.text+=part;output.textContent=answer.text;chat.scrollIntoView({block:"end",behavior:"smooth"});} }
-      if(!answer.text) answer.text="Je n’ai pas réussi à produire une réponse.";
-    } catch(e) { answer.text="Erreur de génération : "+(e && e.message ? e.message : String(e)); }
-    finally { save();render();generating=false;send.disabled=false;input.disabled=false;input.focus(); }
+      const history = messages.slice(-10).map(x=>({role:x.role,content:x.text}));
+      const output = await generator(
+        [{role:"system",content:"Tu es NATHVYRX, un assistant utile, clair et honnête. Réponds en français par défaut. Si tu ne sais pas, dis-le. N’invente pas de faits."},...history],
+        {max_new_tokens:180,do_sample:true,temperature:0.7,top_p:0.9,repetition_penalty:1.08}
+      );
+      const generated = output?.[0]?.generated_text;
+      let answer = Array.isArray(generated) ? generated.at(-1)?.content : generated;
+      if (typeof answer !== "string" || !answer.trim()) throw new Error("Réponse vide du modèle.");
+      messages.push({role:"assistant",text:answer.trim()});
+    } catch(e) {
+      messages.push({role:"assistant",text:"Erreur de génération : "+(e && e.message ? e.message : String(e))});
+    } finally {
+      save(); render(); generating=false; send.disabled=false; input.disabled=false; input.focus();
+      status("IA LOCALE PRÊTE","Modèle chargé sur le CPU.",true);
+    }
   }
-  form.addEventListener("submit",async e=>{e.preventDefault();const text=input.value.trim();if(!text||generating)return;if(!engine){messages.push({role:"assistant",text:"Charge d’abord le modèle avec le bouton « Charger le cerveau IA »."});save();render();return;}messages.push({role:"user",text});input.value="";save();render();await generate(text);});
+  form.addEventListener("submit",async e=>{
+    e.preventDefault();
+    const text=input.value.trim();
+    if(!text||generating)return;
+    if(!generator){
+      messages.push({role:"assistant",text:"Charge d’abord le modèle avec le bouton « Charger le cerveau IA »."});
+      save();render();return;
+    }
+    messages.push({role:"user",text});input.value="";save();render();
+    await generate(text);
+  });
   loadButton.addEventListener("click",loadModel);
   document.getElementById("clear").addEventListener("click",()=>{if(generating)return;messages=[];save();render();});
   render();
-  if("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+  if("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+  }
 })();
-  </script>
+</script>
 </body>
 </html>
