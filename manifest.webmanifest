@@ -1,0 +1,12 @@
+{
+  "name": "NATHVYRX",
+  "short_name": "NATHVYRX",
+  "description": "Assistant personnel local — prototype",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070a13",
+  "theme_color": "#080b16",
+  "icons": []
+}
